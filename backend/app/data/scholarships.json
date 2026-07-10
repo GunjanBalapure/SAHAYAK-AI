@@ -1,0 +1,84 @@
+[
+  {
+    "id": 1,
+    "name": "Post Matric Scholarship for SC Students",
+    "category": ["SC"],
+    "max_income": 250000,
+    "state": "Maharashtra",
+    "minority": false,
+    "disability": false,
+    "required_documents": [
+      "Aadhaar Card",
+      "Income Certificate",
+      "Caste Certificate",
+      "Bonafide Certificate"
+    ]
+  },
+  {
+    "id": 2,
+    "name": "Post Matric Scholarship for OBC Students",
+    "category": ["OBC"],
+    "max_income": 800000,
+    "state": "Maharashtra",
+    "minority": false,
+    "disability": false,
+    "required_documents": [
+      "Aadhaar Card",
+      "Income Certificate",
+      "Caste Certificate"
+    ]
+  },
+  {
+    "id": 3,
+    "name": "EBC Scholarship",
+    "category": ["OPEN"],
+    "max_income": 800000,
+    "state": "Maharashtra",
+    "minority": false,
+    "disability": false,
+    "required_documents": [
+      "Aadhaar Card",
+      "Income Certificate"
+    ]
+  },
+  {
+    "id": 4,
+    "name": "Minority Scholarship",
+    "category": [
+      "OPEN",
+      "OBC",
+      "SC",
+      "ST",
+      "NT",
+      "SBC"
+    ],
+    "max_income": 250000,
+    "state": "Maharashtra",
+    "minority": true,
+    "disability": false,
+    "required_documents": [
+      "Minority Certificate",
+      "Income Certificate",
+      "Aadhaar Card"
+    ]
+  },
+  {
+    "id": 5,
+    "name": "Divyang Scholarship",
+    "category": [
+      "OPEN",
+      "SC",
+      "ST",
+      "OBC"
+    ],
+    "max_income": 800000,
+    "state": "Maharashtra",
+    "minority": false,
+    "disability": true,
+    "required_documents": [
+      "Disability Certificate",
+      "Income Certificate",
+      "Aadhaar Card"
+    ]
+  }
+]

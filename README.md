@@ -1,44 +1,16 @@
-# SAHAYAK-AI
+# React + Vite
 
-This repository contains a fullstack AI project with separate `frontend` and `backend` directories.
+This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
-## Structure
+Currently, two official plugins are available:
 
-- `backend/` - backend API and server code
-- `frontend/` - React frontend
-- `docs/` - documentation
-- `knowledge_base/` - reference material and AI knowledge assets
-- `agents/` - AI agent scripts and tools
-- `prompts/` - prompt engineering and templates
-- `workflows/` - workflow definitions and automation
-- `database/` - database schemas or local DB files
-- `assets/` - shared media, icons, and static files
+- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
+- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
 
-## Setup
+## React Compiler
 
-1. Create a Python virtual environment and install backend dependencies:
-   ```bash
-   python -m venv .venv
-   .venv\Scripts\activate
-   pip install -r requirements.txt
-   ```
+The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
 
-2. Install frontend dependencies:
-   ```bash
-   npm install
-   ```
+## Expanding the ESLint configuration
 
-3. Run backend:
-   ```bash
-   uvicorn backend.main:app --reload
-   ```
-
-4. Run frontend:
-   ```bash
-   npm start
-   ```
-
-## Notes
-
-- Copy `.env.example` to `.env` and update values before running.
-- Add project-specific code inside `backend/` and `frontend/`.
+If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.

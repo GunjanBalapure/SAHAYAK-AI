@@ -1,0 +1,16 @@
+[
+  {
+    "id": 1,
+    "name": "Post Matric Scholarship",
+    "state": "Maharashtra",
+    "income_limit": 800000,
+    "category": ["SC", "ST"],
+    "required_documents": [
+      "Aadhaar",
+      "Income Certificate",
+      "Bonafide"
+    ],
+    "benefit": "₹50000",
+    "deadline": "2026-08-30"
+  }
+]
