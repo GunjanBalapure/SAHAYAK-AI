@@ -24,6 +24,7 @@ class EmailService:
             "from_name": os.getenv("SMTP_FROM_NAME", "SAHAYAK AI • Scholarship Assistant").strip(),
             "use_tls": os.getenv("SMTP_USE_TLS", "True").lower() in ("true", "1", "yes"),
             "resend_api_key": os.getenv("RESEND_API_KEY", "").strip(),
+            "resend_from_email": os.getenv("RESEND_FROM_EMAIL", "Sahayak AI <onboarding@resend.dev>").strip(),
             "brevo_api_key": os.getenv("BREVO_API_KEY", "").strip(),
             "sendgrid_api_key": os.getenv("SENDGRID_API_KEY", "").strip(),
         }
@@ -230,8 +231,46 @@ class EmailService:
         return "\n".join(lines)
 
     @classmethod
-    def _send_via_resend(cls, api_key: str, to_email: str, student_name: str, html_content: str, text_content: str) -> Dict[str, Any]:
-        """Send via Resend HTTP REST API (uses port 443 HTTPS - works everywhere including Render)"""
+    def _send_via_brevo(cls, api_key: str, sender_email: str, sender_name: str, to_email: str, student_name: str, html_content: str, text_content: str) -> Dict[str, Any]:
+        """Send via Brevo HTTP REST API (port 443 HTTPS - allows sending to ANY recipient email worldwide for free)"""
+        try:
+            from_email = sender_email if sender_email and "@" in sender_email else "noreply@sahayak.ai"
+            print(f"[EmailService] Sending via Brevo API to {to_email} from {from_email}...")
+            resp = requests.post(
+                "https://api.brevo.com/v3/smtp/email",
+                headers={
+                    "api-key": api_key,
+                    "Content-Type": "application/json",
+                    "accept": "application/json"
+                },
+                json={
+                    "sender": {"name": sender_name or "Sahayak AI", "email": from_email},
+                    "to": [{"email": to_email}],
+                    "subject": f"🎓 Your Sahayak AI Scholarship Report & Roadmap - {student_name}",
+                    "htmlContent": html_content,
+                    "textContent": text_content
+                },
+                timeout=15
+            )
+            if resp.status_code in (200, 201, 202):
+                print(f"[EmailService] Email successfully delivered via Brevo API to {to_email}")
+                return {
+                    "sent": True,
+                    "simulated": False,
+                    "provider": "brevo",
+                    "recipient": to_email,
+                    "message": f"Scholarship report delivered successfully to {to_email} via Brevo."
+                }
+            else:
+                print(f"[EmailService] Brevo API error: {resp.text}")
+                return {"sent": False, "error": resp.text}
+        except Exception as e:
+            print(f"[EmailService] Brevo exception: {e}")
+            return {"sent": False, "error": str(e)}
+
+    @classmethod
+    def _send_via_resend(cls, api_key: str, from_address: str, to_email: str, student_name: str, html_content: str, text_content: str) -> Dict[str, Any]:
+        """Send via Resend HTTP REST API (uses port 443 HTTPS)"""
         try:
             print(f"[EmailService] Sending via Resend API to {to_email}...")
             resp = requests.post(
@@ -241,7 +280,7 @@ class EmailService:
                     "Content-Type": "application/json"
                 },
                 json={
-                    "from": "Sahayak AI <onboarding@resend.dev>",
+                    "from": from_address or "Sahayak AI <onboarding@resend.dev>",
                     "to": [to_email],
                     "subject": f"🎓 Your Sahayak AI Scholarship Report & Roadmap - {student_name}",
                     "html": html_content,
@@ -267,7 +306,7 @@ class EmailService:
 
     @classmethod
     def _send_via_smtp(cls, config: Dict[str, Any], to_email: str, student_name: str, html_content: str, text_content: str) -> Dict[str, Any]:
-        """Send via SMTP with automatic port fallback (587 -> 465 -> 2525)"""
+        """Send via SMTP with automatic port fallback (587 -> 465)"""
         msg = MIMEMultipart("alternative")
         msg["Subject"] = f"🎓 Your Sahayak AI Scholarship Report & Roadmap - {student_name}"
         msg["From"] = f"{config['from_name']} <{config['email']}>"
@@ -334,23 +373,48 @@ class EmailService:
         html_content = cls.generate_html_report(student_name, profile, scholarships, roadmap)
         text_content = cls.generate_text_report(student_name, profile, scholarships, roadmap)
 
-        # 1. Try Resend HTTP REST API if key is present (Port 443 HTTPS - Works on Render/AWS/Vercel)
-        if config.get("resend_api_key"):
-            res = cls._send_via_resend(config["resend_api_key"], target_email, student_name, html_content, text_content)
+        # 1. Try Brevo HTTP REST API (Best for cloud: free 300 emails/day to ANY recipient email without domain)
+        if config.get("brevo_api_key"):
+            res = cls._send_via_brevo(
+                config["brevo_api_key"],
+                config.get("email"),
+                config.get("from_name"),
+                target_email,
+                student_name,
+                html_content,
+                text_content
+            )
             if res.get("sent"):
                 return res
 
-        # 2. Check if SMTP credentials are provided
+        # 2. Try Resend HTTP REST API
+        if config.get("resend_api_key"):
+            res = cls._send_via_resend(
+                config["resend_api_key"],
+                config.get("resend_from_email"),
+                target_email,
+                student_name,
+                html_content,
+                text_content
+            )
+            if res.get("sent"):
+                return res
+            # Check for Resend testing domain restriction (sending to other emails without verified domain)
+            resend_err = res.get("error", "")
+            if "testing emails to your own email address" in resend_err or "validation_error" in resend_err:
+                print(f"[EmailService] Resend restricted to account owner email.")
+
+        # 3. Check if SMTP credentials are provided
         if not config["email"] or not config["password"]:
             print(f"[EmailService] SMTP credentials not set. Simulated email dispatched to: {target_email}")
             return {
                 "sent": False,
                 "simulated": True,
                 "recipient": target_email,
-                "message": f"Report generated for {target_email}. Add SMTP_EMAIL and SMTP_PASSWORD to your environment for live delivery."
+                "message": f"Report generated for {target_email}. Add BREVO_API_KEY or SMTP credentials to your environment for live delivery."
             }
 
-        # 3. Try SMTP with port fallback (587 -> 465)
+        # 4. Try SMTP with port fallback (587 -> 465)
         try:
             return cls._send_via_smtp(config, target_email, student_name, html_content, text_content)
         except Exception as e:
@@ -362,8 +426,8 @@ class EmailService:
             if is_network_unreachable:
                 user_friendly_msg = (
                     "Render Free Tier blocks outbound SMTP ports. "
-                    "For cloud delivery, add RESEND_API_KEY to Render Environment Variables (free at resend.com), "
-                    "or run locally for direct Gmail SMTP."
+                    "For cloud delivery to ANY recipient email, add free BREVO_API_KEY to Render Environment Variables, "
+                    "or verify a domain on Resend."
                 )
             else:
                 user_friendly_msg = f"SMTP Delivery Notice: {error_msg}"

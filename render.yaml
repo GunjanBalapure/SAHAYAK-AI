@@ -20,8 +20,12 @@ services:
         sync: false
       - key: GEMINI_MODEL
         value: gemini-1.5-flash
+      - key: BREVO_API_KEY
+        sync: false
       - key: RESEND_API_KEY
         sync: false
+      - key: RESEND_FROM_EMAIL
+        value: "Sahayak AI <onboarding@resend.dev>"
       - key: SMTP_SERVER
         value: smtp.gmail.com
       - key: SMTP_PORT
