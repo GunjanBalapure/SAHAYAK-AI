@@ -3,10 +3,6 @@ import os
 import sys
 import subprocess
 from pypdf import PdfReader
-import pdf2image
-import numpy as np
-import easyocr
-import torch
 
 
 def get_poppler_path():
@@ -35,10 +31,15 @@ class OCRService:
     @classmethod
     def get_easyocr_reader(cls):
         if cls._reader is None:
-            # Check if GPU is available
-            gpu_available = torch.cuda.is_available()
-            print(f"Initializing EasyOCR reader (GPU enabled: {gpu_available})...")
-            cls._reader = easyocr.Reader(['en'], gpu=gpu_available)
+            try:
+                import torch
+                import easyocr
+                gpu_available = torch.cuda.is_available()
+                print(f"Initializing EasyOCR reader (GPU enabled: {gpu_available})...")
+                cls._reader = easyocr.Reader(['en'], gpu=gpu_available)
+            except Exception as e:
+                print(f"EasyOCR initialization warning: {e}")
+                return None
         return cls._reader
 
     @staticmethod
@@ -54,42 +55,46 @@ class OCRService:
         text = "\n\n".join([p for p in text_pages if p])
         
         # If text is not empty and has a reasonable length, return it
-        if len(text.strip()) > 50:
+        if len(text.strip()) > 30:
             print("Using embedded PDF text.")
             return {
                 "text": text,
                 "pages": len(text_pages),
             }
         
-        # 2. Fall back to OCR using pdf2image and EasyOCR
-        print("Embedded text not found or too short. Falling back to EasyOCR pipeline...")
+        # 2. Fall back to OCR using pdf2image and EasyOCR if available
+        print("Embedded text not found or too short. Attempting EasyOCR fallback...")
         poppler_path = get_poppler_path()
-        print(f"Using poppler_path: {poppler_path}")
         
         try:
-            # Convert PDF bytes to PIL images, limiting to first 3 pages to prevent timeout
+            import pdf2image
+            import numpy as np
             images = pdf2image.convert_from_bytes(file_content, poppler_path=poppler_path, first_page=1, last_page=3)
+            
+            ocr_reader = OCRService.get_easyocr_reader()
+            if ocr_reader is None:
+                return {
+                    "text": text,
+                    "pages": len(text_pages),
+                    "warning": "OCR engine not available; returned embedded text."
+                }
+
+            ocr_pages = []
+            for img in images:
+                img_np = np.array(img)
+                results = ocr_reader.readtext(img_np, detail=0)
+                page_text = "\n".join(results)
+                ocr_pages.append(page_text.strip())
+                
+            text = "\n\n".join([p for p in ocr_pages if p])
+            return {
+                "text": text,
+                "pages": len(images),
+            }
         except Exception as e:
-            print(f"pdf2image conversion failed: {e}")
+            print(f"OCR image conversion fallback failed: {e}")
             return {
                 "text": text,
                 "pages": len(text_pages),
-                "error": f"pdf2image failed: {str(e)}"
+                "error": f"OCR fallback skipped: {str(e)}"
             }
-
-        
-        ocr_reader = OCRService.get_easyocr_reader()
-        ocr_pages = []
-        for i, img in enumerate(images):
-            # Convert PIL image to numpy array
-            img_np = np.array(img)
-            # Run EasyOCR
-            results = ocr_reader.readtext(img_np, detail=0)
-            page_text = "\n".join(results)
-            ocr_pages.append(page_text.strip())
-            
-        text = "\n\n".join([p for p in ocr_pages if p])
-        return {
-            "text": text,
-            "pages": len(images),
-        }
