@@ -1,19 +1,43 @@
+import sys
 from fastapi import APIRouter, UploadFile, File, HTTPException, Form
 from fastapi.responses import JSONResponse
-import requests
+from pydantic import BaseModel
+from typing import Dict, Any, List, Optional
 
 from app.services.ocr_service import OCRService
+from app.services.email_service import EmailService
 from app.graph.workflow import workflow
 
 router = APIRouter()
 
 
+def safe_print(*args, **kwargs):
+    """Safely print even if terminal has encoding restrictions (e.g. Windows cp1252)"""
+    try:
+        print(*args, **kwargs)
+    except Exception:
+        try:
+            safe_args = [
+                str(a).encode("ascii", errors="backslashreplace").decode("ascii")
+                for a in args
+            ]
+            print(*safe_args, **kwargs)
+        except Exception:
+            pass
+
+
+class ResendEmailRequest(BaseModel):
+    email: str
+    profile: Dict[str, Any] = {}
+    scholarships: List[Dict[str, Any]] = []
+    roadmap: List[str] = []
+
+
 @router.post("/")
 async def upload_document(
     file: UploadFile = File(...),
-    email: str = Form(None)
+    email: Optional[str] = Form(None)
 ):
-
     if not file.filename.lower().endswith(".pdf"):
         raise HTTPException(
             status_code=400,
@@ -24,19 +48,19 @@ async def upload_document(
 
     try:
         # ----------------------------------------
-        # OCR
+        # 1. OCR Extraction
         # ----------------------------------------
         ocr_result = OCRService.extract_text(pdf_bytes)
 
-        print("\n========== OCR TEXT ==========")
-        print(ocr_result)
-        print("==============================\n")
+        safe_print("\n========== OCR EXTRACTED TEXT ==========")
+        safe_print(ocr_result.get("text", "")[:300] + ("..." if len(ocr_result.get("text", "")) > 300 else ""))
+        safe_print("=========================================\n")
 
         # ----------------------------------------
-        # Initial workflow state
+        # 2. Initial workflow state
         # ----------------------------------------
         state = {
-            "raw_text": ocr_result["text"],
+            "raw_text": ocr_result.get("text", ""),
             "profile": {},
             "scholarships": [],
             "roadmap": [],
@@ -46,75 +70,45 @@ async def upload_document(
         }
 
         # ----------------------------------------
-        # Run LangGraph
+        # 3. Run Multi-Agent LangGraph Workflow
         # ----------------------------------------
         result = workflow.invoke(state)
 
-        print("\n========== PROFILE ==========")
-        print(result["profile"])
-        print("=============================\n")
+        safe_print("\n========== EXTRACTED PROFILE ==========")
+        safe_print(result.get("profile"))
+        safe_print("=======================================\n")
 
-        print("\n========== SCHOLARSHIPS ==========")
-        print(result["scholarships"])
-        print("==================================\n")
+        safe_print("\n========== MATCHED SCHOLARSHIPS =======")
+        safe_print(f"Total matched: {len(result.get('scholarships', []))}")
+        safe_print("=======================================\n")
 
-        print("\n========== ROADMAP ==========")
-        print(result["roadmap"])
-        print("=============================\n")
-
-        # ----------------------------------------
-        # Email
-        # ----------------------------------------
-        target_email = (
-            email.strip()
-            if email and email.strip()
-            else "gunjanbalapure04@gmail.com"
-        )
-
-        print("Target Email:", target_email)
+        safe_print("\n========== ACTION ROADMAP =============")
+        safe_print(result.get("roadmap"))
+        safe_print("=======================================\n")
 
         # ----------------------------------------
-        # n8n Webhook
+        # 4. Direct SMTP Email Delivery
         # ----------------------------------------
+        target_email = email.strip() if email and email.strip() else None
 
-        # IMPORTANT:
-        # If workflow is ACTIVE -> use /webhook/
-        # If workflow is in TEST mode -> use /webhook-test/
+        email_status = {
+            "sent": False,
+            "recipient": None,
+            "message": "No email provided."
+        }
 
-        WEBHOOK_URL = "https://gunjanbalapure.app.n8n.cloud/webhook/sahayak"
-
-        try:
-            print("\nSending data to n8n...")
-
-            payload = {
-                "email": target_email,
-                "name": result["profile"].get("full_name"),
-                "profile": result["profile"],
-                "scholarships": result["scholarships"],
-                "roadmap": result["roadmap"]
-            }
-
-            print("Payload:")
-            print(payload)
-
-            response = requests.post(
-                WEBHOOK_URL,
-                json=payload,
-                timeout=30
+        if target_email:
+            safe_print(f"[API] Delivering report to {target_email} via SMTP...")
+            email_status = EmailService.send_scholarship_report(
+                to_email=target_email,
+                profile=result["profile"],
+                scholarships=result["scholarships"],
+                roadmap=result["roadmap"]
             )
-
-            print("\n========== WEBHOOK ==========")
-            print("Status:", response.status_code)
-            print("Response:", response.text)
-            print("=============================\n")
-
-        except Exception as webhook_error:
-            print("\n========== WEBHOOK ERROR ==========")
-            print(webhook_error)
-            print("===================================\n")
+            safe_print("[API] Email Delivery Result:", email_status)
 
         # ----------------------------------------
-        # Return response
+        # 5. Return JSON response
         # ----------------------------------------
         return JSONResponse(
             {
@@ -122,16 +116,34 @@ async def upload_document(
                 "filename": file.filename,
                 "profile": result["profile"],
                 "scholarships": result["scholarships"],
-                "roadmap": result["roadmap"]
+                "roadmap": result["roadmap"],
+                "email_status": email_status
             }
         )
 
     except Exception as e:
-        print("\n========== SERVER ERROR ==========")
-        print(e)
-        print("==================================\n")
+        safe_print("\n========== SERVER ERROR ==========")
+        safe_print(str(e))
+        safe_print("==================================\n")
 
         raise HTTPException(
             status_code=500,
             detail=str(e)
         )
+
+
+@router.post("/resend-email")
+async def resend_email_report(payload: ResendEmailRequest):
+    if not payload.email or not payload.email.strip():
+        raise HTTPException(status_code=400, detail="Recipient email is required.")
+
+    try:
+        status = EmailService.send_scholarship_report(
+            to_email=payload.email.strip(),
+            profile=payload.profile,
+            scholarships=payload.scholarships,
+            roadmap=payload.roadmap
+        )
+        return {"status": "success", "email_status": status}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))

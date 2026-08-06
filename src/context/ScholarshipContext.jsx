@@ -1,14 +1,14 @@
-import { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useContext, useState } from "react";
 import api from "../services/api";
 
 const ScholarshipContext = createContext(null);
 
 export const STEPS = [
-  { id: 1, label: "OCR Text Extraction", desc: "Reading text from your PDF..." },
-  { id: 2, label: "Profile Extraction", desc: "AI parsing student details..." },
-  { id: 3, label: "Scholarship Matching", desc: "Checking eligibility criteria..." },
-  { id: 4, label: "Roadmap Generation", desc: "LangGraph generating action steps..." },
-  { id: 5, label: "Email Report Delivery", desc: "Triggering email via n8n automation..." }
+  { id: 1, label: "OCR Text Extraction", desc: "Reading text from your PDF document..." },
+  { id: 2, label: "AI Profile Extraction", desc: "AI parsing student details & credentials..." },
+  { id: 3, label: "Scholarship Matching", desc: "Evaluating eligibility criteria..." },
+  { id: 4, label: "Roadmap Generation", desc: "LangGraph generating step-by-step action plan..." },
+  { id: 5, label: "Email Report Delivery", desc: "Dispatching detailed report via direct SMTP..." }
 ];
 
 export function ScholarshipProvider({ children }) {
@@ -17,6 +17,9 @@ export function ScholarshipProvider({ children }) {
   const [currentStep, setCurrentStep] = useState(0);
   const [error, setError] = useState(null);
   const [uploadedFile, setUploadedFile] = useState(null);
+  const [userEmail, setUserEmail] = useState("");
+  const [emailStatus, setEmailStatus] = useState(null);
+  const [resendingEmail, setResendingEmail] = useState(false);
 
   // Function to simulate step progression alongside the API request
   const runStepSimulation = (cancelRef) => {
@@ -40,6 +43,7 @@ export function ScholarshipProvider({ children }) {
     setLoading(true);
     setError(null);
     setUploadedFile({ name: file.name, size: file.size });
+    setUserEmail(email || "");
     setCurrentStep(1);
 
     const cancelRef = { cancelled: false, timer: null };
@@ -58,7 +62,7 @@ export function ScholarshipProvider({ children }) {
         },
       });
 
-      // Clear the simulation timer
+      // Clear simulation timer
       if (cancelRef.timer) {
         clearTimeout(cancelRef.timer);
       }
@@ -66,27 +70,29 @@ export function ScholarshipProvider({ children }) {
       if (response.data && response.data.status === "success") {
         // Fast-forward all steps to complete
         setCurrentStep(STEPS.length + 1);
-        
-        // Wait a brief moment so the user sees the completed green checkmarks
-        await new Promise((resolve) => setTimeout(resolve, 800));
+
+        // Wait a brief moment so user sees completed checkmarks
+        await new Promise((resolve) => setTimeout(resolve, 600));
 
         setAnalysisData({
           profile: response.data.profile,
           scholarships: response.data.scholarships,
           roadmap: response.data.roadmap,
-          filename: response.data.filename
+          filename: response.data.filename,
+          email_status: response.data.email_status
         });
+        setEmailStatus(response.data.email_status);
         setLoading(false);
-        return true; // Return success to navigate
+        return true;
       } else {
-        throw new Error("Failed to extract data correctly from the document.");
+        throw new Error("Failed to process document correctly.");
       }
     } catch (err) {
       cancelRef.cancelled = true;
       if (cancelRef.timer) {
         clearTimeout(cancelRef.timer);
       }
-      
+
       console.error("Upload Error:", err);
       let errMsg = "An error occurred during document processing. Please ensure the backend is running.";
       if (err.response && err.response.data && err.response.data.detail) {
@@ -100,12 +106,46 @@ export function ScholarshipProvider({ children }) {
     }
   };
 
+  const resendEmail = async (overrideEmail) => {
+    const target = overrideEmail || userEmail;
+    if (!target || !target.trim()) {
+      throw new Error("Please provide a valid email address.");
+    }
+    if (!analysisData) {
+      throw new Error("No analysis data available to send.");
+    }
+
+    setResendingEmail(true);
+    try {
+      const response = await api.post("/upload/resend-email", {
+        email: target.trim(),
+        profile: analysisData.profile || {},
+        scholarships: analysisData.scholarships || [],
+        roadmap: analysisData.roadmap || []
+      });
+
+      if (response.data && response.data.status === "success") {
+        setEmailStatus(response.data.email_status);
+        setUserEmail(target.trim());
+        setResendingEmail(false);
+        return response.data.email_status;
+      } else {
+        throw new Error("Failed to resend email.");
+      }
+    } catch (err) {
+      setResendingEmail(false);
+      const msg = err.response?.data?.detail || err.message || "Failed to resend email.";
+      throw new Error(msg);
+    }
+  };
+
   const resetAnalysis = () => {
     setAnalysisData(null);
     setLoading(false);
     setCurrentStep(0);
     setError(null);
     setUploadedFile(null);
+    setEmailStatus(null);
   };
 
   return (
@@ -116,9 +156,14 @@ export function ScholarshipProvider({ children }) {
         currentStep,
         error,
         uploadedFile,
+        userEmail,
+        emailStatus,
+        resendingEmail,
         uploadPDF,
+        resendEmail,
         resetAnalysis,
-        setError
+        setError,
+        setUserEmail
       }}
     >
       {children}

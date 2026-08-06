@@ -1,6 +1,6 @@
 import json
 
-from app.services.groq_service import invoke
+from app.services.llm_service import invoke_llm
 
 
 def planner_agent(state):
@@ -31,7 +31,7 @@ Example:
 """
 
 
-    response = invoke(prompt)
+    response = invoke_llm(prompt)
     response = response.replace("```json", "")
     response = response.replace("```", "")
     response = response.strip()

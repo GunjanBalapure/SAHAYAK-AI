@@ -846,3 +846,26 @@ body {
     line-height:1.7;
     font-size:14px;
 }
+
+/* =======================================================
+   Email Status Card & Animations
+   ======================================================= */
+
+.email-status-card {
+    transition: all 0.3s ease;
+    backdrop-filter: blur(16px);
+}
+
+.email-status-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.25);
+}
+
+.upload-submit-btn {
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.upload-submit-btn:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(74, 169, 255, 0.4);
+}

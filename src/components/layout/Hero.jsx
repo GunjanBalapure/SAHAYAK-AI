@@ -9,7 +9,7 @@ export default function Hero() {
       transition={{ duration: 0.8 }}
     >
       <p className="tag">
-        AI • OCR • LangGraph • n8n
+        AI OCR • LangGraph • Groq / Gemini • SMTP Delivery
       </p>
 
       <h1>SAHAYAK AI</h1>
@@ -19,10 +19,10 @@ export default function Hero() {
       </h2>
 
       <p className="subtitle">
-        Upload your scholarship documents once.
-        Let AI analyze eligibility, discover
-        scholarships, generate your roadmap,
-        and deliver your report automatically.
+        Upload your academic certificates and scholarship documents.
+        Our multi-agent AI pipeline extracts your profile, matches verified
+        scholarships, creates an actionable roadmap, and delivers a complete
+        report directly to your email.
       </p>
     </motion.div>
   );

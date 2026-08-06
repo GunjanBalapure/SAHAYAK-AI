@@ -1,3 +1,13 @@
+import sys
+
+# Ensure UTF-8 stdout on Windows to prevent Unicode charmap print errors (e.g. ₹ or regional text)
+if sys.platform == "win32":
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
+        sys.stderr.reconfigure(encoding="utf-8", errors="backslashreplace")
+    except Exception:
+        pass
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -30,4 +40,3 @@ def root():
         "status": "running",
         "project": "Sahayak AI"
     }
-
