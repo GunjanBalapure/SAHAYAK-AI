@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { FiMail, FiCheckCircle, FiSend, FiInfo, FiAlertCircle, FiLoader } from "react-icons/fi";
+import { FiMail, FiCheckCircle, FiSend, FiInfo, FiAlertCircle, FiLoader, FiHelpCircle } from "react-icons/fi";
 import { useScholarship } from "../../context/ScholarshipContext";
 
 export default function EmailStatusBanner() {
@@ -23,9 +23,9 @@ export default function EmailStatusBanner() {
       if (res && res.sent) {
         setFeedbackMsg(`Report delivered successfully to ${res.recipient}!`);
       } else if (res && res.simulated) {
-        setFeedbackMsg(`Simulation active: Report prepared for ${res.recipient}. Set SMTP credentials in backend/.env for live inbox delivery.`);
+        setFeedbackMsg(`Simulation active: Report prepared for ${res.recipient}.`);
       } else {
-        setFeedbackMsg(res?.message || "Email dispatched.");
+        setFeedbackMsg(res?.message || "Delivery attempted.");
       }
     } catch (err) {
       setFeedbackError(true);
@@ -33,17 +33,22 @@ export default function EmailStatusBanner() {
     }
   };
 
-  const isSent = emailStatus && emailStatus.sent;
-  const isSimulated = emailStatus && emailStatus.simulated;
+  const isSent = Boolean(emailStatus?.sent);
+  const isSimulated = Boolean(emailStatus?.simulated);
+  const hasError = Boolean(emailStatus && !emailStatus.sent && !emailStatus.simulated && emailStatus.message);
   const recipient = emailStatus?.recipient || userEmail;
 
   return (
     <div className="email-status-card" style={{
       background: isSent
         ? "linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, rgba(6, 95, 70, 0.2) 100%)"
+        : hasError
+        ? "linear-gradient(135deg, rgba(239, 68, 68, 0.12) 0%, rgba(185, 28, 28, 0.2) 100%)"
         : "linear-gradient(135deg, rgba(59, 130, 246, 0.12) 0%, rgba(30, 58, 138, 0.2) 100%)",
       border: isSent
         ? "1px solid rgba(16, 185, 129, 0.35)"
+        : hasError
+        ? "1px solid rgba(239, 68, 68, 0.35)"
         : "1px solid rgba(59, 130, 246, 0.35)",
       borderRadius: "16px",
       padding: "20px 24px",
@@ -54,17 +59,21 @@ export default function EmailStatusBanner() {
       boxShadow: "0 8px 30px rgba(0, 0, 0, 0.2)"
     }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "12px", flex: 1, minWidth: "280px" }}>
           {isSent ? (
-            <div style={{ background: "rgba(16, 185, 129, 0.2)", padding: "10px", borderRadius: "12px", color: "#34d399" }}>
+            <div style={{ background: "rgba(16, 185, 129, 0.2)", padding: "10px", borderRadius: "12px", color: "#34d399", flexShrink: 0 }}>
               <FiCheckCircle size={24} />
             </div>
+          ) : hasError ? (
+            <div style={{ background: "rgba(239, 68, 68, 0.2)", padding: "10px", borderRadius: "12px", color: "#f87171", flexShrink: 0 }}>
+              <FiAlertCircle size={24} />
+            </div>
           ) : isSimulated ? (
-            <div style={{ background: "rgba(245, 158, 11, 0.2)", padding: "10px", borderRadius: "12px", color: "#fbbf24" }}>
+            <div style={{ background: "rgba(245, 158, 11, 0.2)", padding: "10px", borderRadius: "12px", color: "#fbbf24", flexShrink: 0 }}>
               <FiInfo size={24} />
             </div>
           ) : (
-            <div style={{ background: "rgba(59, 130, 246, 0.2)", padding: "10px", borderRadius: "12px", color: "#60a5fa" }}>
+            <div style={{ background: "rgba(59, 130, 246, 0.2)", padding: "10px", borderRadius: "12px", color: "#60a5fa", flexShrink: 0 }}>
               <FiMail size={24} />
             </div>
           )}
@@ -72,21 +81,19 @@ export default function EmailStatusBanner() {
           <div>
             <h4 style={{ margin: 0, fontSize: "16px", fontWeight: "700", color: "#ffffff" }}>
               {isSent
-                ? "SMTP Email Report Dispatched"
+                ? "Email Report Dispatched Successfully 🎓"
+                : hasError
+                ? "Email Delivery Notice"
                 : isSimulated
                 ? "Email Report Ready (Simulation Mode)"
                 : recipient
-                ? `Delivery Status: ${recipient}`
+                ? `Delivery Recipient: ${recipient}`
                 : "Deliver Report to Email"}
             </h4>
-            <p style={{ margin: "4px 0 0 0", fontSize: "13px", color: "#94a3b8" }}>
+            <p style={{ margin: "4px 0 0 0", fontSize: "13px", color: "#cbd5e1", lineHeight: "1.5" }}>
               {isSent
-                ? `Full scholarship eligibility report and action plan sent to ${recipient}`
-                : isSimulated
-                ? `Report generated for ${recipient}. To send to actual inbox, add SMTP credentials to backend/.env`
-                : recipient
-                ? emailStatus?.message || `Configured recipient: ${recipient}`
-                : "Enter your email to receive a styled HTML copy of your scholarship match and action plan"}
+                ? `Full scholarship eligibility report & action roadmap sent to ${recipient}`
+                : emailStatus?.message || `Configured recipient: ${recipient || "Not specified"}`}
             </p>
           </div>
         </div>

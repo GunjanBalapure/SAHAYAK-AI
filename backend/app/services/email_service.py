@@ -4,6 +4,7 @@ import smtplib
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from typing import Dict, Any, List
+import requests
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -16,12 +17,15 @@ class EmailService:
     @staticmethod
     def get_smtp_config() -> Dict[str, Any]:
         return {
-            "server": os.getenv("SMTP_SERVER", "smtp.gmail.com"),
+            "server": os.getenv("SMTP_SERVER", "smtp.gmail.com").strip(),
             "port": int(os.getenv("SMTP_PORT", "587")),
             "email": os.getenv("SMTP_EMAIL", "").strip(),
             "password": os.getenv("SMTP_PASSWORD", "").strip(),
-            "from_name": os.getenv("SMTP_FROM_NAME", "SAHAYAK AI • Scholarship Assistant"),
+            "from_name": os.getenv("SMTP_FROM_NAME", "SAHAYAK AI • Scholarship Assistant").strip(),
             "use_tls": os.getenv("SMTP_USE_TLS", "True").lower() in ("true", "1", "yes"),
+            "resend_api_key": os.getenv("RESEND_API_KEY", "").strip(),
+            "brevo_api_key": os.getenv("BREVO_API_KEY", "").strip(),
+            "sendgrid_api_key": os.getenv("SENDGRID_API_KEY", "").strip(),
         }
 
     @staticmethod
@@ -59,9 +63,9 @@ class EmailService:
                     <p style="margin: 4px 0 10px 0; font-size: 13px; color: #64748b;">
                         <strong>Eligibility Criteria:</strong> {inc_badge}
                     </p>
-                    <div style="font-size: 13px; color: #334155;">
-                        <strong>Required Documents:</strong>
-                        <ul style="margin: 6px 0 0 0; padding-left: 16px; list-style-type: none;">
+                    <div style="margin-top: 10px;">
+                        <span style="font-size: 12px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px;">Required Documents:</span>
+                        <ul style="margin: 6px 0 0 0; padding-left: 18px; font-size: 13px;">
                             {docs_html}
                         </ul>
                     </div>
@@ -69,128 +73,124 @@ class EmailService:
                 """
         else:
             scholarships_html = """
-            <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 16px; color: #991b1b; text-align: center;">
-                <p style="margin: 0; font-weight: 600;">No exact matched scholarships found for this profile.</p>
-                <p style="margin: 6px 0 0 0; font-size: 13px; color: #b91c1c;">Please review your profile details or upload updated certificates.</p>
+            <div style="background: #fffbeb; border: 1px solid #fef3c7; border-radius: 8px; padding: 16px; color: #92400e; font-size: 14px;">
+                No matching government or private scholarships were identified for the current eligibility criteria. Please review profile details or check state-specific quota lists.
             </div>
             """
 
         # Roadmap HTML
         roadmap_html = ""
         if roadmap:
-            for idx, step in enumerate(roadmap, 1):
+            for idx, step in enumerate(roadmap, start=1):
                 roadmap_html += f"""
                 <div style="display: flex; align-items: flex-start; margin-bottom: 12px;">
-                    <div style="background: #6366f1; color: #ffffff; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: bold; flex-shrink: 0; margin-right: 12px; line-height: 24px; text-align: center;">
+                    <div style="background: #3b82f6; color: #ffffff; width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 12px; margin-right: 12px; flex-shrink: 0;">
                         {idx}
                     </div>
-                    <div style="background: #f1f5f9; padding: 10px 14px; border-radius: 6px; flex-grow: 1; font-size: 14px; color: #1e293b; border-left: 3px solid #6366f1;">
+                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px 14px; flex-grow: 1; font-size: 14px; color: #1e293b;">
                         {step}
                     </div>
                 </div>
                 """
         else:
-            roadmap_html = "<p style='color: #64748b;'>No roadmap steps generated.</p>"
+            roadmap_html = "<p style='color: #64748b; font-size: 14px;'>No action items pending.</p>"
 
-        # Complete Email Template
+        # Complete HTML Template
         html = f"""
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
         <head>
-            <meta charset="utf-8">
+            <meta charset="UTF-8">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <title>SAHAYAK AI - Scholarship Eligibility Report</title>
+            <title>Sahayak AI Scholarship Report</title>
         </head>
-        <body style="margin: 0; padding: 0; background-color: #0f172a; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #334155;">
-            <div style="max-width: 650px; margin: 20px auto; background: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.3);">
-                
-                <!-- Header -->
-                <div style="background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #4338ca 100%); padding: 32px 24px; text-align: center; color: #ffffff;">
-                    <div style="display: inline-block; background: rgba(255, 255, 255, 0.15); padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 12px;">
-                        AI Powered Scholarship Engine
-                    </div>
-                    <h1 style="margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.5px; color: #ffffff;">
-                        SAHAYAK AI
-                    </h1>
-                    <p style="margin: 8px 0 0 0; font-size: 14px; color: #c7d2fe;">
-                        Your Personalized Scholarship & Career Roadmap Report
-                    </p>
-                </div>
+        <body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f1f5f9; color: #0f172a;">
+            <table border="0" cellpadding="0" cellspacing="0" width="100%" style="table-layout: fixed;">
+                <tr>
+                    <td align="center" style="padding: 30px 15px;">
+                        <table border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 620px; background-color: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);">
+                            
+                            <!-- Header Banner -->
+                            <tr>
+                                <td style="background: linear-gradient(135deg, #1e3a8a 0%, #3b82f6 100%); padding: 32px 24px; text-align: center; color: #ffffff;">
+                                    <h1 style="margin: 0 0 6px 0; font-size: 24px; font-weight: 800; letter-spacing: -0.5px;">SAHAYAK AI</h1>
+                                    <p style="margin: 0; font-size: 14px; color: #bfdbfe; font-weight: 500;">AI-Powered Scholarship & Career Assistant</p>
+                                </td>
+                            </tr>
 
-                <!-- Intro -->
-                <div style="padding: 24px 28px 12px 28px;">
-                    <p style="font-size: 16px; margin: 0 0 12px 0; color: #0f172a;">
-                        Hello <strong>{student_name}</strong>,
-                    </p>
-                    <p style="font-size: 14px; line-height: 1.6; color: #475569; margin: 0;">
-                        Thank you for using <strong>Sahayak AI</strong>. Our multi-agent AI pipeline has processed your uploaded documents, verified eligibility criteria, and matched you with tailored scholarship opportunities.
-                    </p>
-                </div>
+                            <!-- Body Content -->
+                            <tr>
+                                <td style="padding: 28px 24px;">
+                                    
+                                    <h2 style="margin: 0 0 12px 0; font-size: 20px; color: #0f172a; font-weight: 700;">Hello, {student_name} 👋</h2>
+                                    <p style="margin: 0 0 20px 0; font-size: 14px; line-height: 1.6; color: #475569;">
+                                        We have analyzed your uploaded academic profile against multi-agent eligibility rules. Below is your detailed scholarship report and recommended step-by-step roadmap.
+                                    </p>
 
-                <!-- Profile Summary Card -->
-                <div style="margin: 12px 28px 24px 28px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 18px;">
-                    <h3 style="margin: 0 0 12px 0; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: #64748b; font-weight: 700;">
-                        Student Profile Summary
-                    </h3>
-                    <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
-                        <tr>
-                            <td style="padding: 6px 0; color: #64748b; width: 40%;"><strong>Full Name:</strong></td>
-                            <td style="padding: 6px 0; color: #0f172a; font-weight: 600;">{student_name}</td>
-                        </tr>
-                        <tr>
-                            <td style="padding: 6px 0; color: #64748b;"><strong>Category:</strong></td>
-                            <td style="padding: 6px 0; color: #0f172a; font-weight: 600;">{category}</td>
-                        </tr>
-                        <tr>
-                            <td style="padding: 6px 0; color: #64748b;"><strong>Domicile State:</strong></td>
-                            <td style="padding: 6px 0; color: #0f172a; font-weight: 600;">{domicile}</td>
-                        </tr>
-                        <tr>
-                            <td style="padding: 6px 0; color: #64748b;"><strong>Annual Family Income:</strong></td>
-                            <td style="padding: 6px 0; color: #0f172a; font-weight: 600;">{income_str}</td>
-                        </tr>
-                        <tr>
-                            <td style="padding: 6px 0; color: #64748b;"><strong>Institution / College:</strong></td>
-                            <td style="padding: 6px 0; color: #0f172a; font-weight: 600;">{college}</td>
-                        </tr>
-                        <tr>
-                            <td style="padding: 6px 0; color: #64748b;"><strong>Course / Branch:</strong></td>
-                            <td style="padding: 6px 0; color: #0f172a; font-weight: 600;">{course}</td>
-                        </tr>
-                    </table>
-                </div>
+                                    <!-- Profile Card -->
+                                    <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 18px; margin-bottom: 24px;">
+                                        <h3 style="margin: 0 0 12px 0; font-size: 15px; color: #334155; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px;">
+                                            Extracted Student Profile
+                                        </h3>
+                                        <table width="100%" style="font-size: 13px; color: #334155; line-height: 1.6;">
+                                            <tr>
+                                                <td width="40%" style="color: #64748b; padding: 3px 0;"><strong>Category:</strong></td>
+                                                <td width="60%" style="padding: 3px 0;">{category}</td>
+                                            </tr>
+                                            <tr>
+                                                <td style="color: #64748b; padding: 3px 0;"><strong>Annual Income:</strong></td>
+                                                <td style="padding: 3px 0;">{income_str}</td>
+                                            </tr>
+                                            <tr>
+                                                <td style="color: #64748b; padding: 3px 0;"><strong>Domicile State:</strong></td>
+                                                <td style="padding: 3px 0;">{domicile}</td>
+                                            </tr>
+                                            <tr>
+                                                <td style="color: #64748b; padding: 3px 0;"><strong>Institution:</strong></td>
+                                                <td style="padding: 3px 0;">{college}</td>
+                                            </tr>
+                                            <tr>
+                                                <td style="color: #64748b; padding: 3px 0;"><strong>Course:</strong></td>
+                                                <td style="padding: 3px 0;">{course}</td>
+                                            </tr>
+                                        </table>
+                                    </div>
 
-                <!-- Matched Scholarships -->
-                <div style="padding: 0 28px 20px 28px;">
-                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; border-bottom: 2px solid #f1f5f9; padding-bottom: 8px;">
-                        <h2 style="margin: 0; font-size: 18px; color: #0f172a; font-weight: 700;">
-                            🎯 Matched Scholarships ({len(scholarships)})
-                        </h2>
-                    </div>
-                    {scholarships_html}
-                </div>
+                                    <!-- Matched Scholarships -->
+                                    <h3 style="margin: 0 0 14px 0; font-size: 18px; color: #0f172a; font-weight: 700;">
+                                        🎯 Matched Scholarships ({len(scholarships)})
+                                    </h3>
+                                    {scholarships_html}
 
-                <!-- Action Plan Roadmap -->
-                <div style="padding: 0 28px 24px 28px;">
-                    <div style="margin-bottom: 14px; border-bottom: 2px solid #f1f5f9; padding-bottom: 8px;">
-                        <h2 style="margin: 0; font-size: 18px; color: #0f172a; font-weight: 700;">
-                            🗺️ Application Action Plan Roadmap
-                        </h2>
-                    </div>
-                    {roadmap_html}
-                </div>
+                                    <!-- Step-by-Step Action Roadmap -->
+                                    <h3 style="margin: 24px 0 14px 0; font-size: 18px; color: #0f172a; font-weight: 700;">
+                                        🗺️ Action Roadmap & Milestones
+                                    </h3>
+                                    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 18px 14px;">
+                                        {roadmap_html}
+                                    </div>
 
-                <!-- Footer -->
-                <div style="background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 20px 28px; text-align: center;">
-                    <p style="margin: 0 0 6px 0; font-size: 12px; color: #64748b;">
-                        Generated automatically by <strong>Sahayak AI</strong> • Empowering Education Through AI
-                    </p>
-                    <p style="margin: 0; font-size: 11px; color: #94a3b8;">
-                        This is an automated advisory report. Please verify deadlines and official state/central portals before final submission.
-                    </p>
-                </div>
+                                    <div style="margin-top: 28px; padding: 16px; background-color: #eff6ff; border-radius: 8px; text-align: center;">
+                                        <p style="margin: 0; font-size: 13px; color: #1e40af;">
+                                            💡 <strong>Pro Tip:</strong> Keep your certificates updated on the National Scholarship Portal (NSP) and state portals to ensure fast approval.
+                                        </p>
+                                    </div>
 
-            </div>
+                                </td>
+                            </tr>
+
+                            <!-- Footer -->
+                            <tr>
+                                <td style="background-color: #f8fafc; border-top: 1px solid #e2e8f0; padding: 20px; text-align: center; font-size: 12px; color: #94a3b8;">
+                                    <p style="margin: 0 0 6px 0;">Generated automatically by <strong>Sahayak AI</strong>.</p>
+                                    <p style="margin: 0;">Empowering students with seamless scholarship discovery & verification.</p>
+                                </td>
+                            </tr>
+
+                        </table>
+                    </td>
+                </tr>
+            </table>
         </body>
         </html>
         """
@@ -204,19 +204,113 @@ class EmailService:
         roadmap: List[str]
     ) -> str:
         student_name = name or profile.get("full_name") or "Student"
-        text = f"=== SAHAYAK AI SCHOLARSHIP REPORT ===\n\n"
-        text += f"Student: {student_name}\n"
-        text += f"Category: {profile.get('category', 'N/A')}\n"
-        text += f"State: {profile.get('domicile_state', 'N/A')}\n"
-        text += f"Annual Income: {profile.get('annual_income', 'N/A')}\n\n"
-        text += f"--- MATCHED SCHOLARSHIPS ({len(scholarships)}) ---\n"
+        lines = [
+            f"=== SAHAYAK AI SCHOLARSHIP REPORT ===",
+            f"Candidate: {student_name}",
+            f"Category: {profile.get('category', 'N/A')}",
+            f"Annual Income: ₹{profile.get('annual_income', 'N/A')}",
+            f"State: {profile.get('domicile_state', 'N/A')}",
+            f"College: {profile.get('college', 'N/A')}",
+            f"Course: {profile.get('course', 'N/A')}",
+            "",
+            f"=== MATCHED SCHOLARSHIPS ({len(scholarships)}) ==="
+        ]
         for s in scholarships:
-            text += f"* {s.get('name')}: Max Income {s.get('max_income')}, State: {s.get('state')}\n"
-            text += f"  Required Documents: {', '.join(s.get('required_documents', []))}\n\n"
-        text += f"--- ACTION ROADMAP ---\n"
-        for i, step in enumerate(roadmap, 1):
-            text += f"{i}. {step}\n"
-        return text
+            lines.append(f"- {s.get('name')} (Max Income: ₹{s.get('max_income', 'N/A')})")
+            if s.get("required_documents"):
+                lines.append(f"  Required: {', '.join(s['required_documents'])}")
+
+        lines.append("")
+        lines.append("=== ACTION ROADMAP ===")
+        for idx, step in enumerate(roadmap, start=1):
+            lines.append(f"{idx}. {step}")
+
+        lines.append("")
+        lines.append("Generated by Sahayak AI.")
+        return "\n".join(lines)
+
+    @classmethod
+    def _send_via_resend(cls, api_key: str, to_email: str, student_name: str, html_content: str, text_content: str) -> Dict[str, Any]:
+        """Send via Resend HTTP REST API (uses port 443 HTTPS - works everywhere including Render)"""
+        try:
+            print(f"[EmailService] Sending via Resend API to {to_email}...")
+            resp = requests.post(
+                "https://api.resend.com/emails",
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json"
+                },
+                json={
+                    "from": "Sahayak AI <onboarding@resend.dev>",
+                    "to": [to_email],
+                    "subject": f"🎓 Your Sahayak AI Scholarship Report & Roadmap - {student_name}",
+                    "html": html_content,
+                    "text": text_content
+                },
+                timeout=15
+            )
+            if resp.status_code in (200, 201):
+                print(f"[EmailService] Email successfully delivered via Resend API to {to_email}")
+                return {
+                    "sent": True,
+                    "simulated": False,
+                    "provider": "resend",
+                    "recipient": to_email,
+                    "message": f"Scholarship report delivered successfully to {to_email} via Resend."
+                }
+            else:
+                print(f"[EmailService] Resend API error: {resp.text}")
+                return {"sent": False, "error": resp.text}
+        except Exception as e:
+            print(f"[EmailService] Resend exception: {e}")
+            return {"sent": False, "error": str(e)}
+
+    @classmethod
+    def _send_via_smtp(cls, config: Dict[str, Any], to_email: str, student_name: str, html_content: str, text_content: str) -> Dict[str, Any]:
+        """Send via SMTP with automatic port fallback (587 -> 465 -> 2525)"""
+        msg = MIMEMultipart("alternative")
+        msg["Subject"] = f"🎓 Your Sahayak AI Scholarship Report & Roadmap - {student_name}"
+        msg["From"] = f"{config['from_name']} <{config['email']}>"
+        msg["To"] = to_email
+
+        part1 = MIMEText(text_content, "plain", "utf-8")
+        part2 = MIMEText(html_content, "html", "utf-8")
+        msg.attach(part1)
+        msg.attach(part2)
+
+        ports_to_try = [config["port"]]
+        if 465 not in ports_to_try:
+            ports_to_try.append(465)
+        if 587 not in ports_to_try:
+            ports_to_try.append(587)
+
+        last_error = None
+        for port in ports_to_try:
+            try:
+                print(f"[EmailService] Attempting SMTP connection to {config['server']}:{port}...")
+                if port == 465:
+                    with smtplib.SMTP_SSL(config["server"], port, timeout=12) as server:
+                        server.login(config["email"], config["password"])
+                        server.sendmail(config["email"], [to_email], msg.as_string())
+                else:
+                    with smtplib.SMTP(config["server"], port, timeout=12) as server:
+                        if config["use_tls"]:
+                            server.starttls()
+                        server.login(config["email"], config["password"])
+                        server.sendmail(config["email"], [to_email], msg.as_string())
+
+                print(f"[EmailService] Email successfully delivered to {to_email} via port {port}")
+                return {
+                    "sent": True,
+                    "simulated": False,
+                    "recipient": to_email,
+                    "message": f"Scholarship report sent successfully to {to_email} via SMTP."
+                }
+            except Exception as e:
+                last_error = e
+                print(f"[EmailService] Port {port} failed: {e}")
+
+        raise last_error or Exception("SMTP connection failed on all ports.")
 
     @classmethod
     def send_scholarship_report(
@@ -240,57 +334,44 @@ class EmailService:
         html_content = cls.generate_html_report(student_name, profile, scholarships, roadmap)
         text_content = cls.generate_text_report(student_name, profile, scholarships, roadmap)
 
-        # Check if SMTP credentials are provided
+        # 1. Try Resend HTTP REST API if key is present (Port 443 HTTPS - Works on Render/AWS/Vercel)
+        if config.get("resend_api_key"):
+            res = cls._send_via_resend(config["resend_api_key"], target_email, student_name, html_content, text_content)
+            if res.get("sent"):
+                return res
+
+        # 2. Check if SMTP credentials are provided
         if not config["email"] or not config["password"]:
             print(f"[EmailService] SMTP credentials not set. Simulated email dispatched to: {target_email}")
             return {
                 "sent": False,
                 "simulated": True,
                 "recipient": target_email,
-                "message": f"Report prepared for {target_email}. Configure SMTP_EMAIL and SMTP_PASSWORD in backend/.env for live delivery."
+                "message": f"Report generated for {target_email}. Add SMTP_EMAIL and SMTP_PASSWORD to your environment for live delivery."
             }
 
+        # 3. Try SMTP with port fallback (587 -> 465)
         try:
-            msg = MIMEMultipart("alternative")
-            msg["Subject"] = f"🎓 Your Sahayak AI Scholarship Report & Roadmap - {student_name}"
-            msg["From"] = f"{config['from_name']} <{config['email']}>"
-            msg["To"] = target_email
-
-            part1 = MIMEText(text_content, "plain", "utf-8")
-            part2 = MIMEText(html_content, "html", "utf-8")
-            msg.attach(part1)
-            msg.attach(part2)
-
-            print(f"[EmailService] Connecting to SMTP server {config['server']}:{config['port']}...")
-            
-            if config["port"] == 465:
-                # SSL
-                with smtplib.SMTP_SSL(config["server"], config["port"], timeout=20) as server:
-                    server.login(config["email"], config["password"])
-                    server.sendmail(config["email"], [target_email], msg.as_string())
-            else:
-                # STARTTLS (e.g. port 587)
-                with smtplib.SMTP(config["server"], config["port"], timeout=20) as server:
-                    if config["use_tls"]:
-                        server.starttls()
-                    server.login(config["email"], config["password"])
-                    server.sendmail(config["email"], [target_email], msg.as_string())
-
-            print(f"[EmailService] Email successfully delivered to {target_email}")
-            return {
-                "sent": True,
-                "simulated": False,
-                "recipient": target_email,
-                "message": f"Scholarship report sent successfully to {target_email} via SMTP."
-            }
-
+            return cls._send_via_smtp(config, target_email, student_name, html_content, text_content)
         except Exception as e:
             error_msg = str(e)
             print(f"[EmailService] SMTP Error: {error_msg}")
+            
+            # Special check for cloud network restrictions (Render free tier blocks raw TCP 25/587)
+            is_network_unreachable = "101" in error_msg or "unreachable" in error_msg.lower()
+            if is_network_unreachable:
+                user_friendly_msg = (
+                    "Render Free Tier blocks outbound SMTP ports. "
+                    "For cloud delivery, add RESEND_API_KEY to Render Environment Variables (free at resend.com), "
+                    "or run locally for direct Gmail SMTP."
+                )
+            else:
+                user_friendly_msg = f"SMTP Delivery Notice: {error_msg}"
+
             return {
                 "sent": False,
                 "simulated": False,
                 "recipient": target_email,
                 "error": error_msg,
-                "message": f"SMTP Error while delivering report: {error_msg}"
+                "message": user_friendly_msg
             }
