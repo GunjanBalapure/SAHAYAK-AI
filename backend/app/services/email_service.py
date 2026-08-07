@@ -23,9 +23,10 @@ class EmailService:
             "password": os.getenv("SMTP_PASSWORD", "").strip(),
             "from_name": os.getenv("SMTP_FROM_NAME", "SAHAYAK AI • Scholarship Assistant").strip(),
             "use_tls": os.getenv("SMTP_USE_TLS", "True").lower() in ("true", "1", "yes"),
+            "google_webhook_url": (os.getenv("GOOGLE_MAIL_WEBHOOK_URL") or os.getenv("GMAIL_WEBHOOK_URL") or "").strip(),
+            "brevo_api_key": os.getenv("BREVO_API_KEY", "").strip(),
             "resend_api_key": os.getenv("RESEND_API_KEY", "").strip(),
             "resend_from_email": os.getenv("RESEND_FROM_EMAIL", "Sahayak AI <onboarding@resend.dev>").strip(),
-            "brevo_api_key": os.getenv("BREVO_API_KEY", "").strip(),
             "sendgrid_api_key": os.getenv("SENDGRID_API_KEY", "").strip(),
         }
 
@@ -231,6 +232,38 @@ class EmailService:
         return "\n".join(lines)
 
     @classmethod
+    def _send_via_google_webhook(cls, webhook_url: str, to_email: str, student_name: str, html_content: str, text_content: str) -> Dict[str, Any]:
+        """Send via Google Apps Script Webhook (100% free, uses Gmail directly, no domain needed, never blocked)"""
+        try:
+            print(f"[EmailService] Sending via Google Mail Webhook to {to_email}...")
+            resp = requests.post(
+                webhook_url,
+                json={
+                    "to": to_email,
+                    "subject": f"🎓 Your Sahayak AI Scholarship Report & Roadmap - {student_name}",
+                    "html": html_content,
+                    "text": text_content
+                },
+                headers={"Content-Type": "application/json"},
+                timeout=20
+            )
+            if resp.status_code in (200, 201, 302):
+                print(f"[EmailService] Email successfully delivered via Google Mail Webhook to {to_email}")
+                return {
+                    "sent": True,
+                    "simulated": False,
+                    "provider": "google_webhook",
+                    "recipient": to_email,
+                    "message": f"Scholarship report delivered successfully to {to_email} via Gmail."
+                }
+            else:
+                print(f"[EmailService] Google Webhook error: {resp.text}")
+                return {"sent": False, "error": resp.text}
+        except Exception as e:
+            print(f"[EmailService] Google Webhook exception: {e}")
+            return {"sent": False, "error": str(e)}
+
+    @classmethod
     def _send_via_brevo(cls, api_key: str, sender_email: str, sender_name: str, to_email: str, student_name: str, html_content: str, text_content: str) -> Dict[str, Any]:
         """Send via Brevo HTTP REST API (port 443 HTTPS - allows sending to ANY recipient email worldwide for free)"""
         try:
@@ -373,7 +406,13 @@ class EmailService:
         html_content = cls.generate_html_report(student_name, profile, scholarships, roadmap)
         text_content = cls.generate_text_report(student_name, profile, scholarships, roadmap)
 
-        # 1. Try Brevo HTTP REST API (Best for cloud: free 300 emails/day to ANY recipient email without domain)
+        # 1. Try Google Mail Webhook (100% Free, sends from Gmail to ANY email address directly via HTTPS)
+        if config.get("google_webhook_url"):
+            res = cls._send_via_google_webhook(config["google_webhook_url"], target_email, student_name, html_content, text_content)
+            if res.get("sent"):
+                return res
+
+        # 2. Try Brevo HTTP REST API (Free 300 emails/day to ANY recipient email without domain)
         if config.get("brevo_api_key"):
             res = cls._send_via_brevo(
                 config["brevo_api_key"],
@@ -387,7 +426,7 @@ class EmailService:
             if res.get("sent"):
                 return res
 
-        # 2. Try Resend HTTP REST API
+        # 3. Try Resend HTTP REST API
         if config.get("resend_api_key"):
             res = cls._send_via_resend(
                 config["resend_api_key"],
@@ -399,22 +438,18 @@ class EmailService:
             )
             if res.get("sent"):
                 return res
-            # Check for Resend testing domain restriction (sending to other emails without verified domain)
-            resend_err = res.get("error", "")
-            if "testing emails to your own email address" in resend_err or "validation_error" in resend_err:
-                print(f"[EmailService] Resend restricted to account owner email.")
 
-        # 3. Check if SMTP credentials are provided
+        # 4. Check if SMTP credentials are provided
         if not config["email"] or not config["password"]:
             print(f"[EmailService] SMTP credentials not set. Simulated email dispatched to: {target_email}")
             return {
                 "sent": False,
                 "simulated": True,
                 "recipient": target_email,
-                "message": f"Report generated for {target_email}. Add BREVO_API_KEY or SMTP credentials to your environment for live delivery."
+                "message": f"Report generated for {target_email}."
             }
 
-        # 4. Try SMTP with port fallback (587 -> 465)
+        # 5. Try SMTP with port fallback (587 -> 465)
         try:
             return cls._send_via_smtp(config, target_email, student_name, html_content, text_content)
         except Exception as e:
@@ -425,9 +460,8 @@ class EmailService:
             is_network_unreachable = "101" in error_msg or "unreachable" in error_msg.lower()
             if is_network_unreachable:
                 user_friendly_msg = (
-                    "Render Free Tier blocks outbound SMTP ports. "
-                    "For cloud delivery to ANY recipient email, add free BREVO_API_KEY to Render Environment Variables, "
-                    "or verify a domain on Resend."
+                    "Render Free Tier blocks raw SMTP ports. "
+                    "You can send instantly using a free Google Apps Script Webhook or Brevo API."
                 )
             else:
                 user_friendly_msg = f"SMTP Delivery Notice: {error_msg}"
