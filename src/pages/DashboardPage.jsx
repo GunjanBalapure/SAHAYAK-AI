@@ -20,20 +20,20 @@ export default function DashboardPage() {
     <>
       <Background />
 
-      <div className="app" style={{ justifyContent: "flex-start", gap: "20px", minHeight: "100vh" }}>
+      <div className="app dashboard-page-app">
         <Navbar />
 
-        <div className="dashboard-container">
+        <main className="dashboard-container">
           {/* Header with Back button */}
           <div className="dashboard-header">
             <button className="back-btn" onClick={handleBack}>
-              <FiArrowLeft /> Back to Upload
+              <FiArrowLeft size={16} /> <span>Back to Upload</span>
             </button>
-            <div className="dashboard-title" style={{ textAlign: "right" }}>
+            <div className="dashboard-title">
               <h1>Analysis Dashboard</h1>
               {hasData && (
-                <p style={{ display: "flex", alignItems: "center", gap: "5px", justifyContent: "flex-end" }}>
-                  <FiFileText /> {analysisData.filename || "scholarship_doc.pdf"}
+                <p className="dashboard-filename">
+                  <FiFileText size={15} /> <span>{analysisData.filename || "scholarship_doc.pdf"}</span>
                 </p>
               )}
             </div>
@@ -47,12 +47,12 @@ export default function DashboardPage() {
               <p>
                 Please upload a scholarship document first so our AI pipeline can extract your details, match eligibility, and generate your career planning roadmap.
               </p>
-              <button onClick={() => navigate("/")}>Go to Upload</button>
+              <button onClick={() => navigate("/")} className="empty-state-btn">Go to Upload</button>
             </div>
           ) : (
             <Dashboard data={analysisData} />
           )}
-        </div>
+        </main>
       </div>
     </>
   );

@@ -1,7 +1,7 @@
 import { useState, useCallback } from "react";
 import { useDropzone } from "react-dropzone";
 import { motion } from "framer-motion";
-import { FiUploadCloud, FiAlertCircle, FiMail, FiSend, FiFile, FiCheckCircle } from "react-icons/fi";
+import { FiUploadCloud, FiAlertCircle, FiMail, FiSend, FiFile, FiX, FiCheckCircle, FiShield } from "react-icons/fi";
 import { useScholarship } from "../../context/ScholarshipContext";
 import { useNavigate } from "react-router-dom";
 
@@ -27,6 +27,11 @@ export default function UploadCard() {
     disabled: loading
   });
 
+  const removeFile = (e) => {
+    e.stopPropagation();
+    setFile(null);
+  };
+
   const handleUpload = async () => {
     if (!file) {
       alert("Please upload a scholarship or certificate PDF first.");
@@ -43,7 +48,7 @@ export default function UploadCard() {
     <div className="upload-card">
       {error && (
         <div className="error-banner">
-          <FiAlertCircle size={20} />
+          <FiAlertCircle size={20} className="flex-shrink-0" />
           <span>{error}</span>
         </div>
       )}
@@ -51,54 +56,67 @@ export default function UploadCard() {
       {/* Email Input Field */}
       <div className="email-input-container">
         <label className="email-label" htmlFor="email-input">
-          <FiMail style={{ display: "inline", marginRight: "6px", verticalAlign: "middle" }} />
-          Recipient Email (Report Delivery)
+          <FiMail className="inline-icon" />
+          Recipient Email (Instant Report Delivery)
         </label>
-        <div style={{ position: "relative" }}>
+        <div className="email-input-wrapper">
           <input
             id="email-input"
             className="email-input-field"
             type="email"
-            placeholder="Enter your email (e.g. student@college.edu)"
+            placeholder="student@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             disabled={loading}
           />
         </div>
-        <p className="email-hint" style={{ fontSize: "12px", color: "#94a3b8", marginTop: "6px", textAlign: "left" }}>
-          📬 Your matched scholarships & action plan report will be dispatched via direct SMTP.
+        <p className="email-hint">
+          📬 Your matched scholarships & action plan report will be dispatched directly to your inbox.
         </p>
       </div>
 
       {/* Dropzone */}
       <div
         {...getRootProps()}
-        className={`dropzone ${isDragActive ? "active" : ""} ${loading ? "opacity-50 cursor-not-allowed" : ""}`}
+        className={`dropzone ${isDragActive ? "active" : ""} ${loading ? "dropzone-disabled" : ""}`}
       >
         <input {...getInputProps()} />
 
         <motion.div
+          className="drop-icon-wrapper"
           animate={loading ? {} : {
-            y: [0, -8, 0],
+            y: [0, -6, 0],
           }}
           transition={{
             repeat: Infinity,
-            duration: 2.2,
+            duration: 2.5,
             ease: "easeInOut",
           }}
         >
           <FiUploadCloud className="drop-icon" />
         </motion.div>
 
-        <h3>Upload Academic / Identity PDF</h3>
-        <p>Drag & drop your marksheet, fee receipt, or caste certificate</p>
-        <span>or click to browse from device</span>
+        <h3 className="dropzone-title">Upload Academic / Identity PDF</h3>
+        <p className="dropzone-text">Drag & drop your marksheet, fee receipt, or caste certificate</p>
+        <span className="dropzone-browse">or click to browse from device</span>
       </div>
 
       {file && (
-        <div className="selected-file" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: "8px", padding: "10px", background: "rgba(59, 130, 246, 0.12)", border: "1px solid rgba(59, 130, 246, 0.3)", borderRadius: "10px", margin: "12px 0", color: "#60a5fa" }}>
-          <FiFile size={18} />
-          <span><strong>{file.name}</strong> ({(file.size / 1024).toFixed(1)} KB)</span>
+        <div className="selected-file-badge">
+          <div className="selected-file-info">
+            <FiFile size={18} className="file-icon" />
+            <span className="file-name">{file.name}</span>
+            <span className="file-size">({(file.size / 1024).toFixed(1)} KB)</span>
+          </div>
+          <button
+            type="button"
+            className="remove-file-btn"
+            onClick={removeFile}
+            title="Remove file"
+            disabled={loading}
+          >
+            <FiX size={16} />
+          </button>
         </div>
       )}
 
@@ -106,20 +124,20 @@ export default function UploadCard() {
         onClick={handleUpload}
         disabled={loading || !file}
         className="upload-submit-btn"
-        style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: "10px" }}
       >
         {loading ? (
-          "Analyzing & Delivering..."
+          <span className="btn-content">Analyzing & Delivering...</span>
         ) : (
-          <>
+          <span className="btn-content">
             <FiSend size={18} />
             <span>Process Document & Send Report</span>
-          </>
+          </span>
         )}
       </button>
 
-      <div style={{ marginTop: "16px", fontSize: "12px", color: "#64748b" }}>
-        🔒 Multi-Agent OCR • LangGraph • Groq / Gemini AI • Direct SMTP Delivery
+      <div className="security-badge">
+        <FiShield className="inline-icon" />
+        <span>Multi-Agent OCR • LangGraph • Groq / Gemini AI • Instant Delivery</span>
       </div>
     </div>
   );
