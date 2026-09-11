@@ -5,6 +5,33 @@ import os
 class ScholarshipService:
 
     @staticmethod
+    def _normalize_income(value):
+        if value is None or value == "":
+            return 0
+
+        if isinstance(value, bool):
+            return 0
+
+        if isinstance(value, (int, float)):
+            return int(value)
+
+        if isinstance(value, str):
+            cleaned = value.strip().replace("₹", "").replace(",", "").replace(" ", "")
+            cleaned = cleaned.replace("INR", "").replace("inr", "")
+
+            # Handle OCR/formatting noise such as `₹3,50,000`, `350000`, or `3.5L`
+            numeric_part = "".join(ch for ch in cleaned if ch.isdigit() or ch in ".")
+            if not numeric_part:
+                return 0
+
+            try:
+                return int(float(numeric_part))
+            except (TypeError, ValueError):
+                return 0
+
+        return 0
+
+    @staticmethod
     def load_database():
         base_path = os.path.dirname(os.path.dirname(__file__))
         file_path = os.path.join(base_path, "data", "scholarships.json")
@@ -26,7 +53,8 @@ class ScholarshipService:
                 continue
 
             # Income Check
-            if profile.get("annual_income", 0) > scholarship["max_income"]:
+            income = ScholarshipService._normalize_income(profile.get("annual_income", 0))
+            if income > scholarship["max_income"]:
                 continue
 
             # State Check
