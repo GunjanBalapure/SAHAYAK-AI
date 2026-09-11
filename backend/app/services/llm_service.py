@@ -20,13 +20,12 @@ def invoke_llm(prompt: str) -> str:
 
     # Explicit provider selection
     if provider == "gemini":
+        if not gemini_key:
+            raise RuntimeError("AI_PROVIDER is set to 'gemini', but GEMINI_API_KEY is not configured in backend/.env or Render secrets.")
         try:
             return GeminiService.invoke(prompt)
         except Exception as e:
-            print(f"[LLMService] Gemini failed: {e}. Attempting fallback to Groq...")
-            if groq_key:
-                return groq_invoke(prompt)
-            raise
+            raise RuntimeError(f"Gemini request failed: {e}") from e
 
     if provider == "groq":
         try:
