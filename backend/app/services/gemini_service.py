@@ -16,15 +16,14 @@ class GeminiService:
         if not api_key:
             raise ValueError("GEMINI_API_KEY is not set in backend/.env")
 
-        # Keep compatibility with older deployments that still set the retired
-        # gemini-2.5-pro model name, but prefer the currently supported
-        # gemini-3.1-pro-preview model for new users.
-        requested_model = (model or os.getenv("GEMINI_MODEL", "gemini-3.1-pro-preview")).strip()
+        # Keep compatibility with older deployments that still set retired Gemini
+        # model names, but prefer Gemini 3.8 Flash for new users.
+        requested_model = (model or os.getenv("GEMINI_MODEL", "gemini-3.8-flash")).strip()
         requested_model = requested_model.replace("models/", "")
-        if requested_model == "gemini-2.5-pro":
-            requested_model = "gemini-3.1-pro-preview"
+        if requested_model in {"gemini-2.5-pro", "gemini-3.1-pro-preview"}:
+            requested_model = "gemini-3.8-flash"
 
-        model_name = requested_model or "gemini-3.1-pro-preview"
+        model_name = requested_model or "gemini-3.8-flash"
         
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
         
