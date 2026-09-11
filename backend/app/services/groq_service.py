@@ -18,7 +18,7 @@ def get_groq_llm():
         if not api_key:
             raise ValueError("GROQ_API_KEY is not set in environment or backend/.env")
         _llm_instance = ChatGroq(
-            model=os.getenv("MODEL_NAME", "llama-3.3-70b-versatile"),
+            model=os.getenv("MODEL_NAME", "llama-3.1-8b-instant"),
             api_key=api_key,
             temperature=0,
             timeout=30,

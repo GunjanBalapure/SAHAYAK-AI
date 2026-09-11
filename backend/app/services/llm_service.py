@@ -18,7 +18,7 @@ def invoke_llm(prompt: str) -> str:
     groq_key = os.getenv("GROQ_API_KEY", "").strip()
     gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
 
-    # If explicitly set to gemini
+    # Explicit provider selection
     if provider == "gemini":
         try:
             return GeminiService.invoke(prompt)
@@ -28,8 +28,7 @@ def invoke_llm(prompt: str) -> str:
                 return groq_invoke(prompt)
             raise
 
-    # If explicitly set to groq or default auto
-    if provider == "groq" or (provider == "auto" and groq_key):
+    if provider == "groq":
         try:
             return groq_invoke(prompt)
         except Exception as e:
@@ -38,7 +37,7 @@ def invoke_llm(prompt: str) -> str:
                 return GeminiService.invoke(prompt)
             raise
 
-    # If auto and gemini_key available
+    # Auto mode: prefer Gemini when configured, then fall back to Groq.
     if gemini_key:
         try:
             return GeminiService.invoke(prompt)
@@ -46,6 +45,15 @@ def invoke_llm(prompt: str) -> str:
             print(f"[LLMService] Gemini failed: {e}. Attempting fallback to Groq...")
             if groq_key:
                 return groq_invoke(prompt)
+            raise
+
+    if groq_key:
+        try:
+            return groq_invoke(prompt)
+        except Exception as e:
+            print(f"[LLMService] Groq failed: {e}. Attempting fallback to Gemini...")
+            if gemini_key:
+                return GeminiService.invoke(prompt)
             raise
 
     raise RuntimeError("No valid AI API key found. Please set GROQ_API_KEY or GEMINI_API_KEY in backend/.env")
